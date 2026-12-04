@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AdminStatusBadge } from "@/components/admin/AdminStatusBadge";
 import { PortalSetupResendButton } from "@/components/admin/client/PortalSetupResendButton";
-import { formatAdminDate } from "@/lib/admin/format";
+import { formatAdminDate, formatAdminDateTime } from "@/lib/admin/format";
 import type { ClientWorkspace } from "@/lib/admin/client-types";
 
 export function ClientOverview({ client }: { client: ClientWorkspace }) {
@@ -47,6 +47,12 @@ export function ClientOverview({ client }: { client: ClientWorkspace }) {
             {client.firstSessionDate
               ? formatAdminDate(client.firstSessionDate)
               : "-"}
+          </dd>
+        </div>
+        <div>
+          <dt className="type-caption">Pēdējo reizi manīts</dt>
+          <dd className="type-body mt-1 text-ink">
+            {client.lastSeenAt ? formatAdminDateTime(client.lastSeenAt) : "-"}
           </dd>
         </div>
       </dl>

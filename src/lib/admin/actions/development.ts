@@ -533,3 +533,50 @@ export async function linkSubmissionToClient(input: {
     return { ok: true };
   } catch (e) { return err(e); }
 }
+
+// ─── Klienta testa iesnieguma dzēšana ───────────────────────────────
+
+export async function deleteClientSubmission(input: {
+  clientId: string;
+  submissionId: string;
+}): Promise<ActionResult> {
+  const session = await requireClientAccess(input.clientId);
+  try {
+    await prisma.$transaction(async (tx) => {
+      const submission = await tx.identityTestSubmission.findUnique({
+        where: { id: input.submissionId },
+        select: { id: true, clientId: true, createdAt: true },
+      });
+      if (!submission || submission.clientId !== input.clientId) {
+        throw new Error("Iesniegums nav atrasts šim klientam.");
+      }
+      // Aktīvās e-pasta secības jāaptur pirms dzēšanas - pēc SetNull
+      // tās paliktu aktīvas bez saites uz iesniegumu.
+      await tx.identityEmailSequence.updateMany({
+        where: { submissionId: submission.id, status: "ACTIVE" },
+        data: { status: "CANCELLED" },
+      });
+      // IdentityTestResult dzēšas kaskādes ceļā (onDelete: Cascade).
+      // IdentityEmailConsent / IdentityEmailDelivery / IdentityEmailSequence
+      // paliek ar submissionId = null kā anonimizēta audita vēsture.
+      await tx.identityTestSubmission.delete({ where: { id: submission.id } });
+      await audit(tx, {
+        clientId: input.clientId,
+        action: "SUBMISSION_DELETED",
+        detail: `Dzēsts iesniegums ${submission.id} (${submission.createdAt.toISOString()})`,
+        actorAdminId: session.id,
+      });
+      await logAuditEvent({
+        action: "data.delete",
+        resource: "identity_test",
+        resourceId: submission.id,
+        actorAdminId: session.id,
+        actorRole: session.role,
+      });
+    });
+    revalidatePath(`/admin/clients/${input.clientId}`);
+    revalidatePath("/admin/identity-test/submissions");
+    revalidatePath("/admin/identity-test/sent");
+    return { ok: true };
+  } catch (e) { return err(e); }
+}

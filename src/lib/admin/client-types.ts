@@ -76,6 +76,7 @@ export interface ClientWorkspace {
   bookings: ClientBookingRecord[];
   timeline: ClientTimelineEvent[];
   practitionerNotes: string;
+  lastSeenAt: string | null;
 }
 
 export type PackageSessionSlotStatus =

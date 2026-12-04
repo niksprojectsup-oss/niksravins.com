@@ -256,6 +256,7 @@ async function getClientWorkspaceFromDb(id: string): Promise<ClientWorkspace | n
         include: { session: true },
         orderBy: { createdAt: "desc" },
       },
+      user: { select: { lastSeenAt: true } },
     },
   });
 
@@ -327,6 +328,7 @@ async function getClientWorkspaceFromDb(id: string): Promise<ClientWorkspace | n
       sessions: sessionNotes,
     }),
     practitionerNotes: decryptField(client.profile?.practitionerNotes ?? ""),
+    lastSeenAt: client.user?.lastSeenAt?.toISOString() ?? null,
   };
 }
 

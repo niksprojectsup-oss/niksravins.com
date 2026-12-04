@@ -12,6 +12,7 @@ import {
   addTrunkFromLibrary,
   assignTrunkSession,
   completeTrunk,
+  deleteClientSubmission,
   linkBeliefToLibraryTrunk,
   reopenTrunk,
   setBranchDone,
@@ -525,13 +526,31 @@ export function DevelopmentWorkCard({
           ) : (
             <ul className="space-y-2">
               {card.submissions.map((s) => (
-                <li key={s.id} className="flex items-center justify-between rounded-lg border border-border px-4 py-2">
+                <li key={s.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-2">
                   <span className="type-body">
                     {new Date(s.createdAt).toLocaleString("lv-LV")} · {s.locale.toUpperCase()} ·{" "}
                     {s.beliefs.length} uzskati
                   </span>
-                  <span className={`type-caption ${s.linkStatus === "LINKED" ? "text-green-700" : "text-amber-700"}`}>
-                    {s.linkStatus}
+                  <span className="flex items-center gap-3">
+                    <span className={`type-caption ${s.linkStatus === "LINKED" ? "text-green-700" : "text-amber-700"}`}>
+                      {s.linkStatus}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => {
+                        if (!confirm("Dzēst šo iesniegumu un tā rezultātu? Darbību nevar atsaukt.")) return;
+                        startTransition(async () => {
+                          setError("");
+                          const r = await deleteClientSubmission({ clientId, submissionId: s.id });
+                          if (!r.ok) setError(r.error ?? "Kļūda");
+                          else router.refresh();
+                        });
+                      }}
+                      className="rounded-lg border border-red-300 px-2.5 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-40"
+                    >
+                      Dzēst
+                    </button>
                   </span>
                 </li>
               ))}

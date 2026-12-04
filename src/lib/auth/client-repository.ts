@@ -98,6 +98,10 @@ export async function createClientAuthSession(input: {
         userAgent: input.userAgent ?? null,
       },
     });
+    await prisma.user.update({
+      where: { id: input.userId },
+      data: { lastSeenAt: new Date() },
+    });
   } catch {
     // Session persistence is optional when database is unavailable.
   }
@@ -115,17 +119,27 @@ export async function revokeClientAuthSession(sessionId: string): Promise<void> 
   }
 }
 
+const LAST_SEEN_THROTTLE_MS = 15 * 60 * 1000;
+
 export async function isClientAuthSessionActive(sessionId: string): Promise<boolean> {
   if (!isDatabaseConfigured()) return true;
 
   try {
     const session = await prisma.authSession.findUnique({
       where: { id: sessionId },
-      select: { expiresAt: true },
+      select: { expiresAt: true, userId: true, user: { select: { lastSeenAt: true } } },
     });
 
     if (!session) return false;
-    return session.expiresAt.getTime() > Date.now();
+    if (session.expiresAt.getTime() <= Date.now()) return false;
+
+    const lastSeen = session.user?.lastSeenAt?.getTime() ?? 0;
+    if (Date.now() - lastSeen > LAST_SEEN_THROTTLE_MS) {
+      prisma.user
+        .update({ where: { id: session.userId }, data: { lastSeenAt: new Date() } })
+        .catch(() => {});
+    }
+    return true;
   } catch {
     return false;
   }
