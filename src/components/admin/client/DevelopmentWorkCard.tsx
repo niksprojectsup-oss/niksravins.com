@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type {
   AdminDevelopmentCard,
+  AdminDevBranch,
   AdminDevTrunk,
 } from "@/lib/development/repository";
 import {
@@ -65,6 +66,58 @@ function RatingPicker({
   );
 }
 
+function BranchItem({
+  clientId,
+  branch,
+  trunkCompleted,
+  setError,
+}: {
+  clientId: string;
+  branch: AdminDevBranch;
+  trunkCompleted: boolean;
+  setError: (e: string) => void;
+}) {
+  const [done, setDone] = useState(branch.done);
+  const [rating, setRating] = useState(branch.rating);
+  const [pending, startTransition] = useTransition();
+  useEffect(() => setDone(branch.done), [branch.done]);
+  useEffect(() => setRating(branch.rating), [branch.rating]);
+
+  return (
+    <li className="flex flex-wrap items-center gap-3">
+      <label className="flex flex-1 items-start gap-3 type-body text-ink cursor-pointer">
+        <input
+          type="checkbox"
+          className="mt-1 h-4 w-4 rounded border-border-strong accent-accent"
+          checked={done}
+          disabled={trunkCompleted || pending}
+          onChange={(e) => {
+            const v = e.target.checked;
+            setDone(v);
+            startTransition(async () => {
+              const r = await setBranchDone({ clientId, branchId: branch.id, done: v });
+              if (!r.ok) { setDone(!v); setError(r.error ?? "Kļūda"); }
+            });
+          }}
+        />
+        <span className={done ? "text-ink-subtle line-through" : ""}>{branch.textLv}</span>
+      </label>
+      <RatingPicker
+        value={rating}
+        disabled={pending}
+        onSelect={(v) => {
+          const prev = rating;
+          setRating(v);
+          startTransition(async () => {
+            const r = await setBranchRating({ clientId, branchId: branch.id, rating: v });
+            if (!r.ok) { setRating(prev); setError(r.error ?? "Kļūda"); }
+          });
+        }}
+      />
+    </li>
+  );
+}
+
 function TrunkCard({
   clientId,
   trunk,
@@ -78,6 +131,8 @@ function TrunkCard({
   const [error, setError] = useState("");
   const [addingBranch, setAddingBranch] = useState(false);
   const [branchText, setBranchText] = useState("");
+  const [localRating, setLocalRating] = useState(trunk.rating);
+  useEffect(() => setLocalRating(trunk.rating), [trunk.rating]);
   const undone = trunk.branches.filter((b) => !b.done).length;
 
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>) =>
@@ -115,11 +170,15 @@ function TrunkCard({
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <span className="type-caption text-ink-subtle">Vērtējums:</span>
             <RatingPicker
-              value={trunk.rating}
-              disabled={isPending}
-              onSelect={(rating) =>
-                run(() => setTrunkRating({ clientId, clientTrunkId: trunk.id, rating }))
-              }
+              value={localRating}
+              onSelect={(rating) => {
+                const prev = localRating;
+                setLocalRating(rating);
+                startTransition(async () => {
+                  const r = await setTrunkRating({ clientId, clientTrunkId: trunk.id, rating });
+                  if (!r.ok) { setLocalRating(prev); setError(r.error ?? "Kļūda"); }
+                });
+              }}
             />
           </div>
         </div>
@@ -186,27 +245,13 @@ function TrunkCard({
 
       <ul className="mt-4 space-y-2">
         {trunk.branches.map((b) => (
-          <li key={b.id} className="flex flex-wrap items-center gap-3">
-            <label className="flex flex-1 items-start gap-3 type-body text-ink cursor-pointer">
-              <input
-                type="checkbox"
-                className="mt-1 h-4 w-4 rounded border-border-strong accent-accent"
-                checked={b.done}
-                disabled={isPending || trunk.status === "COMPLETED"}
-                onChange={(e) =>
-                  run(() => setBranchDone({ clientId, branchId: b.id, done: e.target.checked }))
-                }
-              />
-              <span className={b.done ? "text-ink-subtle line-through" : ""}>{b.textLv}</span>
-            </label>
-            <RatingPicker
-              value={b.rating}
-              disabled={isPending}
-              onSelect={(rating) =>
-                run(() => setBranchRating({ clientId, branchId: b.id, rating }))
-              }
-            />
-          </li>
+          <BranchItem
+            key={b.id}
+            clientId={clientId}
+            branch={b}
+            trunkCompleted={trunk.status === "COMPLETED"}
+            setError={setError}
+          />
         ))}
       </ul>
 
