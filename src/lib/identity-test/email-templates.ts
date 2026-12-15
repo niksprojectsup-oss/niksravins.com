@@ -143,7 +143,7 @@ function portraitCard(input: {
   return `
   <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="${input.cardBg}" style="background-color:${input.cardBg};border-radius:18px;">
     <tr>
-      <td width="88" valign="top" style="padding:34px 0 30px 30px;">
+      <td valign="top" style="padding:30px 34px 34px;">
         <table role="presentation" cellpadding="0" cellspacing="0" border="0">
           <tr>
             <td width="56" height="56" align="center" valign="middle" bgcolor="${input.iconBg}" style="background-color:${input.iconBg};border-radius:999px;">
@@ -151,9 +151,7 @@ function portraitCard(input: {
             </td>
           </tr>
         </table>
-      </td>
-      <td valign="top" style="padding:32px 34px 34px 26px;border-left:1px solid ${E.cardBorder};">
-        <div style="font-family:${SERIF};font-size:26px;font-weight:700;line-height:1.3;color:${E.ink};">${escapeHtml(input.label)}</div>
+        <div style="padding-top:24px;font-family:${SERIF};font-size:26px;font-weight:700;line-height:1.3;color:${E.ink};">${escapeHtml(input.label)}</div>
         ${input.extra ?? ""}
       </td>
     </tr>
