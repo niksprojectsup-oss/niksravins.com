@@ -24,10 +24,6 @@ import {
   schedulePackageSession,
 } from "@/lib/admin/package-repository";
 import { BUSINESS_TIMEZONE, zonedLocalToUtc } from "@/lib/booking/timezone";
-import {
-  AvailabilityError,
-  validateBookableSlot,
-} from "@/lib/booking/availability/availability-service";
 import { getActiveOfferById } from "@/lib/booking/offer-repository";
 import type {
   ChecklistUpdatePayload,
@@ -362,20 +358,8 @@ export async function scheduleClientSessionAction(
     return { error: "Pakalpojums nav atrasts." };
   }
 
-  try {
-    await validateBookableSlot({
-      serviceId: input.serviceId,
-      slotId: `slot-${when.getTime()}`,
-      scheduledAt: when.toISOString(),
-      displayTimezone: BUSINESS_TIMEZONE,
-    });
-  } catch (error) {
-    if (error instanceof AvailabilityError) {
-      return { error: error.message };
-    }
-    return { error: "Izvēlētais laiks nav pieejams." };
-  }
-
+  // Admin drīkst ieplānot sesiju jebkurā laikā - publiskās
+  // slotu validācijas (darba laiki/brīvie sloti) šeit nav.
   await prisma.session.create({
     data: {
       clientId,
