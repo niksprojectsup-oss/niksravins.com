@@ -1,6 +1,10 @@
 import { AdminStatusBadge } from "@/components/admin/AdminStatusBadge";
 import { formatAdminDateTimeWithClient } from "@/lib/admin/format";
 import type { ClientSessionNote } from "@/lib/admin/client-types";
+import {
+  ScheduleSessionForm,
+  type ScheduleSessionService,
+} from "@/components/admin/client/ScheduleSessionForm";
 
 function SessionList({
   sessions,
@@ -46,17 +50,24 @@ function SessionList({
 }
 
 export function ClientSessionsSection({
+  clientId,
   upcomingSessions,
   completedSessions,
   clientTimezone,
+  services,
 }: {
+  clientId: string;
   upcomingSessions: ClientSessionNote[];
   completedSessions: ClientSessionNote[];
   clientTimezone?: string;
+  services: ScheduleSessionService[];
 }) {
   return (
     <section className="observed-card p-6 md:p-8">
-      <h2 className="type-heading-sm">Sessions</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="type-heading-sm">Sessions</h2>
+        <ScheduleSessionForm clientId={clientId} services={services} />
+      </div>
 
       <div className="mt-8 layout-stack-lg">
         <div>

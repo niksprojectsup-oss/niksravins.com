@@ -23,6 +23,12 @@ import {
   PackageOperationError,
   schedulePackageSession,
 } from "@/lib/admin/package-repository";
+import { BUSINESS_TIMEZONE, zonedLocalToUtc } from "@/lib/booking/timezone";
+import {
+  AvailabilityError,
+  validateBookableSlot,
+} from "@/lib/booking/availability/availability-service";
+import { getActiveOfferById } from "@/lib/booking/offer-repository";
 import type {
   ChecklistUpdatePayload,
   ReactionAnalysisInput,
@@ -329,4 +335,71 @@ export async function resendPortalSetupEmailAction(clientId: string) {
   }
 
   return { success: true as const, providerId: result.providerId };
+}
+
+export async function scheduleClientSessionAction(
+  clientId: string,
+  input: { serviceId: string; scheduledAt: string },
+) {
+  const session = await requireClientAccess(clientId);
+
+  // datetime-local dod "YYYY-MM-DDTHH:mm" bez joslas - interpretējam
+  // kā uzņēmuma laiku (Europe/Riga), nevis servera UTC.
+  const [dateKey, timeKey] = (input.scheduledAt ?? "").split("T");
+  if (!dateKey || !timeKey) {
+    return { error: "Lūdzu, ievadi derīgu datumu un laiku." };
+  }
+  const when = zonedLocalToUtc(dateKey, timeKey.slice(0, 5), BUSINESS_TIMEZONE);
+  if (Number.isNaN(when.getTime())) {
+    return { error: "Lūdzu, ievadi derīgu datumu un laiku." };
+  }
+  if (when.getTime() <= Date.now()) {
+    return { error: "Sesijas laiks jābūt nākotnē." };
+  }
+
+  const service = await getActiveOfferById(input.serviceId);
+  if (!service) {
+    return { error: "Pakalpojums nav atrasts." };
+  }
+
+  try {
+    await validateBookableSlot({
+      serviceId: input.serviceId,
+      slotId: `slot-${when.getTime()}`,
+      scheduledAt: when.toISOString(),
+      displayTimezone: BUSINESS_TIMEZONE,
+    });
+  } catch (error) {
+    if (error instanceof AvailabilityError) {
+      return { error: error.message };
+    }
+    return { error: "Izvēlētais laiks nav pieejams." };
+  }
+
+  await prisma.session.create({
+    data: {
+      clientId,
+      scheduledAt: when,
+      sessionType: service.title,
+      serviceId: input.serviceId,
+      status: "SCHEDULED",
+    },
+  });
+
+  await logAuditEvent({
+    action: "session.create",
+    resource: "session",
+    resourceId: clientId,
+    actorAdminId: session.id,
+    actorRole: session.role,
+    metadata: { via: "admin_manual", serviceId: input.serviceId },
+  });
+
+  revalidatePath(`/admin/clients/${clientId}`);
+  revalidatePath("/admin/calendar");
+  revalidatePath("/admin/sessions");
+  revalidatePath("/admin");
+  revalidatePath("/client/sessions");
+  revalidatePath("/client/dashboard");
+  return { success: true as const };
 }

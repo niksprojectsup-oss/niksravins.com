@@ -18,6 +18,7 @@ import {
   getAdminSharedSessionReflections,
   getAdminTransformationOverview,
 } from "@/lib/journey/admin-journey-repository";
+import { listPublishedOffers } from "@/lib/booking/offer-repository";
 
 type ClientProfilePageProps = {
   params: Promise<{ id: string }>;
@@ -31,11 +32,16 @@ export default async function ClientProfilePage({ params }: ClientProfilePagePro
     notFound();
   }
 
-  const [transformationOverview, sharedReflections, developmentCard] = await Promise.all([
-    getAdminTransformationOverview(id),
-    getAdminSharedSessionReflections(id),
-    getAdminDevelopmentCard(id),
-  ]);
+  const [transformationOverview, sharedReflections, developmentCard, offers] =
+    await Promise.all([
+      getAdminTransformationOverview(id),
+      getAdminSharedSessionReflections(id),
+      getAdminDevelopmentCard(id),
+      listPublishedOffers(),
+    ]);
+  const services = offers
+    .filter((o) => o.offerType === "SINGLE_SESSION")
+    .map((o) => ({ id: o.id, title: o.title, durationMinutes: o.durationMinutes }));
 
   return (
     <div className="layout-stack-lg max-w-wide">
@@ -47,9 +53,11 @@ export default async function ClientProfilePage({ params }: ClientProfilePagePro
       <PackageManagementSection clientId={client.id} packages={client.packages} />
       <BookingHistorySection bookings={client.bookings} />
       <ClientSessionsSection
+        clientId={client.id}
         upcomingSessions={client.upcomingSessions}
         completedSessions={client.completedSessions}
         clientTimezone={client.timezone}
+        services={services}
       />
       <SessionNotesSection clientId={client.id} sessions={client.sessionNotes} />
       <AdminSessionReflectionsSection
